@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OPD Control Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+/* Layout: now serving + key figures first, alerts, then the live queue beside registration and department load, hourly chart last. */
+:root{
+  --bg:#EEF4F4; --surface:#FFFFFF; --surface2:#E4EFEF; --ink:#0B2E36; --muted:#547076; --line:#C6D8DA;
+  --accent:#0E7C86; --on-accent:#FFFFFF; --series2:#0B4F5C; --front:#C94A26; --on-front:#FFFFFF;
+  --good:#17803D; --warn:#9A5B00; --bad:#B3261E; --warnbg:#FBEFD6; --badbg:#FADBD8; --goodbg:#DDF1E4;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0A171B; --surface:#112328; --surface2:#183038; --ink:#E3F0F1; --muted:#8FAAAE; --line:#24424A;
+  --accent:#3FB8C2; --on-accent:#05262B; --series2:#F2B84B; --front:#FF8A66; --on-front:#2A0E05;
+  --good:#4CC27A; --warn:#F2B84B; --bad:#FF8A80; --warnbg:#3A2E10; --badbg:#3E1B1A; --goodbg:#12331F; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0A171B; --surface:#112328; --surface2:#183038; --ink:#E3F0F1; --muted:#8FAAAE; --line:#24424A;
+  --accent:#3FB8C2; --on-accent:#05262B; --series2:#F2B84B; --front:#FF8A66; --on-front:#2A0E05;
+  --good:#4CC27A; --warn:#F2B84B; --bad:#FF8A80; --warnbg:#3A2E10; --badbg:#3E1B1A; --goodbg:#12331F; color-scheme:dark;}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45;
+  padding-block:24px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2{font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:1.65rem;letter-spacing:-.01em}
+h2{font-size:.78rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+header{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;justify-content:space-between}
+header p{margin:0;color:var(--muted)}
+#clock{font:500 1rem var(--mono)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.panel>h2,.hd{margin-bottom:12px}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.hd h2{margin:0}
+.grid2{display:grid;gap:20px;grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.grid3{display:grid;gap:20px;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.stack{display:flex;flex-direction:column;gap:20px;min-width:0}
+@media (max-width:900px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+
+/* now serving */
+.serving .tk{font:600 3rem/1 var(--mono);letter-spacing:-.02em}
+.serving .who{margin-top:6px;font-size:1rem}
+.serving .sub{color:var(--muted);font-size:.88rem}
+.serving .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.status{min-height:1.3em;margin:10px 0 0;font-size:.88rem}
+.status.ok{color:var(--good)} .status.err{color:var(--bad)} .status.info{color:var(--muted)}
+
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 0}
+.kpi{padding:2px 14px;border-left:1px solid var(--line);min-width:0}
+.kpi:nth-child(3n+1){border-left:0;padding-left:0}
+.kpi b{display:block;font:600 1.9rem/1.1 var(--mono);font-variant-numeric:tabular-nums}
+.kpi span{display:block;font-size:.8rem;color:var(--muted)}
+.kpi small{display:block;font-size:.78rem;color:var(--muted);margin-top:2px}
+@media (max-width:520px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3n+1){border-left:1px solid var(--line);padding-left:14px}.kpi:nth-child(2n+1){border-left:0;padding-left:0}}
+.occ{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-top:6px}
+.occ i{height:6px;border-radius:2px;background:var(--surface2)}
+.occ i.on{background:var(--accent)}
+.occ.full i.on{background:var(--bad)}
+
+/* alerts */
+.alerts{display:flex;flex-direction:column;gap:8px}
+.al{display:flex;gap:10px;align-items:baseline;padding:10px 14px;border-radius:8px;font-size:.92rem}
+.al .lv{font:600 .7rem var(--sans);letter-spacing:.07em;text-transform:uppercase;flex:none}
+.al.crit{background:var(--badbg);color:var(--bad)} .al.warn{background:var(--warnbg);color:var(--warn)} .al.none{background:var(--goodbg);color:var(--good)}
+.al .tx{color:var(--ink)}
+
+/* buttons, forms */
+button,select,input{font:inherit}
+button{font-weight:500;font-size:.92rem;border-radius:6px;padding:8px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+button:hover{background:var(--surface2)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button.primary:hover{filter:brightness(1.08);background:var(--accent)}
+button.small{padding:4px 10px;font-size:.82rem}
+:focus-visible{outline:2px solid var(--front);outline-offset:2px}
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);flex:1 1 130px;min-width:0}
+input,select{font-size:.95rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:4px 10px;font-size:.82rem;border-radius:999px}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+
+/* tables */
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th{font-weight:500;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.empty{color:var(--muted);white-space:normal;padding:18px 10px}
+.pill{display:inline-block;font:600 .68rem var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:4px;margin-left:8px}
+.pill.ok{background:var(--goodbg);color:var(--good)} .pill.warn{background:var(--warnbg);color:var(--warn)} .pill.crit{background:var(--badbg);color:var(--bad)}
+tr.first td{background:var(--surface2)}
+
+/* chairs */
+.chairs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin-top:14px}
+.ch{border:1px solid var(--line);border-radius:6px;padding:6px 4px;text-align:center;min-width:0;background:var(--surface)}
+.ch.occ{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.ch .n{font:500 .68rem var(--mono);opacity:.75}
+.ch .t{font:600 .78rem var(--mono);margin-top:2px;white-space:nowrap}
+.ch .mk{font:600 .6rem var(--sans);letter-spacing:.05em;min-height:1em}
+.ch.isf{outline:2px solid var(--front);outline-offset:1px}
+@media (max-width:520px){.chairs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* dept */
+.dept{display:flex;flex-direction:column;gap:12px}
+.dr .top{display:flex;justify-content:space-between;gap:10px;font-size:.88rem}
+.dr .top span:last-child{font:500 .78rem var(--mono);color:var(--muted);white-space:nowrap}
+.dbar{display:flex;height:8px;margin-top:5px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.dbar i{display:block;height:100%}
+.dbar .w{background:var(--accent)} .dbar .s{background:var(--series2);opacity:.55}
+.legend{display:flex;gap:16px;font-size:.8rem;color:var(--muted);margin-bottom:8px;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--accent)}
+.legend .l2::before{background:var(--series2)}
+.legend .l3::before{background:var(--series2);opacity:.55}
+
+/* chart */
+svg.chart{width:100%;height:auto;display:block}
+.chart text{font:500 11px var(--mono);fill:var(--muted)}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart .b1{fill:var(--accent)} .chart .b2{fill:var(--series2)}
+.chart text.v{fill:var(--ink);text-anchor:middle} .chart text.x{text-anchor:middle} .chart text.y{text-anchor:end}
+.chart .cur{fill:var(--surface2)}
+.rowbtns{display:flex;gap:8px;flex-wrap:wrap}
+footer{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;color:var(--muted);font-size:.85rem}
+.sample{font-size:.85rem;color:var(--muted);display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>OPD Control Desk</h1>
+      <p>Outpatient token queue · 8 waiting-room chairs · first come, first served</p>
+    </div>
+    <div id="clock" aria-live="off"></div>
+  </header>
+
+  <div class="sample" id="sample">
+    <span id="sampleTxt"></span>
+    <button class="small" id="btnFresh" type="button">Start a fresh day</button>
+    <button class="small" id="btnExample" type="button">Load example morning</button>
+  </div>
+
+  <section class="grid2">
+    <div class="panel serving">
+      <h2 style="margin-bottom:10px">Now serving</h2>
+      <div class="tk" id="nsTok">-</div>
+      <div class="who" id="nsWho"></div>
+      <div class="sub" id="nsSub"></div>
+      <div class="acts">
+        <button class="primary" id="btnCall" type="button">Call next patient</button>
+        <button id="btnSkip" type="button">Absent, send to back</button>
+      </div>
+      <p class="status info" id="status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="panel">
+      <h2 style="margin-bottom:12px">Today so far</h2>
+      <div class="kpis" id="kpis"></div>
+    </div>
+  </section>
+
+  <section class="alerts" id="alerts" aria-label="Alerts"></section>
+
+  <section class="grid3">
+    <div class="panel">
+      <div class="hd">
+        <h2>Waiting queue</h2>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>#</th><th>Token</th><th>Patient</th><th>Waiting</th><th>Est. call</th><th></th></tr></thead>
+          <tbody id="qRows"></tbody>
+        </table>
+      </div>
+      <div class="chairs" id="chairs"></div>
+    </div>
+
+    <div class="stack">
+      <div class="panel">
+        <h2 style="margin-bottom:12px">Register patient</h2>
+        <form id="regForm" novalidate>
+          <label for="name">Name<input id="name" autocomplete="off" placeholder="e.g. Kavya Menon"></label>
+          <label for="age" style="flex-basis:70px">Age<input id="age" inputmode="numeric" placeholder="0-120"></label>
+          <label for="dept">Department<select id="dept"></select></label>
+          <button class="primary" type="submit">Issue token</button>
+        </form>
+        <div style="height:14px"></div>
+        <label for="consult" style="max-width:220px">Average consultation
+          <select id="consult"><option value="5">5 minutes</option><option value="8" selected>8 minutes</option><option value="10">10 minutes</option><option value="12">12 minutes</option><option value="15">15 minutes</option></select>
+        </label>
+      </div>
+      <div class="panel">
+        <h2 style="margin-bottom:10px">By department</h2>
+        <div class="legend"><span>Waiting now</span><span class="l3">Served today</span></div>
+        <div class="dept" id="dept-load"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="hd"><h2>Arrivals and patients called, last 6 hours</h2></div>
+    <div class="legend"><span>Arrived</span><span class="l2">Called</span></div>
+    <svg class="chart" id="chart" viewBox="0 0 640 230" role="img" aria-label="Bar chart of arrivals and patients called per hour"></svg>
+  </section>
+
+  <footer>
+    <span>Circular queue in C, shown here with the same logic · Nidhi Poptani · 1DS25AI064</span>
+    <span>1BAI303 Capstone AAT</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var CAP=8, MIN=60000, DEPTS=['General','Cardiology','Paediatrics','Orthopaedics','ENT'];
+  var Q, tokenNo, nowServing, servedBy, waitsMs, arr, srv, curHour, turned, cancelled, consult=8, filter='All', exampleMode=true;
+
+  function $(id){ return document.getElementById(id); }
+  function el(tag, attrs, text){ var e=document.createElement(tag); if(attrs) for(var k in attrs) e.setAttribute(k, attrs[k]); if(text!==undefined) e.textContent=text; return e; }
+  var NS='http://www.w3.org/2000/svg';
+  function sv(tag, attrs, text){ var e=document.createElementNS(NS, tag); if(attrs) for(var k in attrs) e.setAttribute(k, attrs[k]); if(text!==undefined) e.textContent=text; return e; }
+  function tk(n){ return 'T-'+String(n).padStart(3,'0'); }
+  function clock(ms){ return new Date(ms).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}); }
+  function mmss(ms){ var s=Math.max(0,Math.floor(ms/1000)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+  function sumVals(o){ var t=0; for(var k in o) t+=o[k]; return t; }
+  function validName(s){ return /^[A-Za-z][A-Za-z .']*$/.test(s) && /[A-Za-z]/.test(s); }
+
+  // ---- circular queue (same logic as hospital_opd.c) ----
+  function resetAll(){
+    Q={data:new Array(CAP).fill(null),front:0,rear:0,count:0}; tokenNo=1; nowServing=null;
+    servedBy={}; DEPTS.forEach(function(d){servedBy[d]=0;}); waitsMs=[]; arr=[0,0,0,0,0,0]; srv=[0,0,0,0,0,0];
+    curHour=new Date().getHours(); turned=0; cancelled=0; filter='All';
+  }
+  function isFull(){ return Q.count===CAP; }
+  function isEmpty(){ return Q.count===0; }
+  function enqueue(p){ if(isFull()) return false; Q.data[Q.rear]=p; Q.rear=(Q.rear+1)%CAP; Q.count++; return true; }
+  function dequeue(){ if(isEmpty()) return null; var p=Q.data[Q.front]; Q.data[Q.front]=null; Q.front=(Q.front+1)%CAP; Q.count--; return p; }
+  function at(i){ return Q.data[(Q.front+i)%CAP]; }
+  function hasDup(n,d){ n=n.toLowerCase(); d=d.toLowerCase(); for(var i=0;i<Q.count;i++){ var p=at(i); if(p.name.toLowerCase()===n && p.dept.toLowerCase()===d) return true; } return false; }
+  function removeToken(t){ var n=Q.count, found=null; for(var i=0;i<n;i++){ var p=dequeue(); if(!found && p.token===t) found=p; else enqueue(p); } return found; }
+  function skipFront(){ if(Q.count<2) return null; var p=dequeue(); enqueue(p); return p; }
+  function slotOf(token){ for(var i=0;i<CAP;i++){ if(Q.data[i] && Q.data[i].token===token) return i; } return -1; }
+
+  function loadExample(){
+    resetAll(); exampleMode=true;
+    var now=Date.now();
+    Q.front=2; Q.rear=2; tokenNo=19;
+    [['Meena Iyer',8,'Paediatrics',27],["John D'Souza",45,'Orthopaedics',22],['Fatima Khan',27,'General',19],['Pia Nair',30,'ENT',14],['Rey Malik',52,'Cardiology',11],['Sana Qureshi',19,'ENT',6],['Tarun Bhat',38,'General',2]].forEach(function(a){
+      enqueue({token:tokenNo++,name:a[0],age:a[1],dept:a[2],at:now-a[3]*MIN-17000});
+    });
+    nowServing={token:18,name:'Ravi Kumar',age:61,dept:'Cardiology',calledAt:now-3*MIN-12000};
+    servedBy={General:7,Cardiology:3,Paediatrics:4,Orthopaedics:2,ENT:2};
+    waitsMs=[8,12,9,15,11,18,14,10,13,16,12,9,17,14,11,15,13,12].map(function(m){return m*MIN;});
+    arr=[2,4,5,5,6,3]; srv=[2,3,4,4,3,2]; turned=1;
+    say('info','Example morning loaded. Registering and calling patients changes these figures.');
+    renderAll();
+  }
+  function freshDay(){ resetAll(); exampleMode=false; say('info','Fresh day. Register the first patient.'); renderAll(); }
+
+  // hourly buckets shift when the clock moves to a new hour
+  function ensureHour(){
+    var h=new Date().getHours();
+    if(h!==curHour){ var d=(h-curHour+24)%24; for(var i=0;i<d && i<6;i++){ arr.shift(); arr.push(0); srv.shift(); srv.push(0); } curHour=h; }
+  }
+
+  // ---- messages ----
+  function say(kind,text){ var s=$('status'); s.className='status '+kind; s.textContent=text; }
+
+  // ---- actions ----
+  function register(name,age,dept){
+    ensureHour();
+    if(isFull()){ turned++; say('err','Waiting room is full ('+Q.count+'/'+CAP+'). Ask the patient to wait outside.'); renderAll(); return; }
+    name=name.trim();
+    if(!validName(name)){ say('err','Enter a name using letters only.'); return; }
+    if(!/^\d{1,3}$/.test(age.trim()) || +age>120){ say('err','Age must be a whole number from 0 to 120.'); return; }
+    if(hasDup(name,dept)){ say('err',name+' is already waiting for '+dept+'.'); return; }
+    var p={token:tokenNo++,name:name,age:+age,dept:dept,at:Date.now()};
+    enqueue(p); arr[5]++;
+    say('ok','Token '+tk(p.token)+' issued to '+p.name+'. Position '+Q.count+' in the queue.');
+    $('name').value=''; $('age').value=''; renderAll();
+  }
+  function callNext(){
+    ensureHour();
+    var p=dequeue();
+    if(!p){ say('err','Nobody is waiting.'); return; }
+    var now=Date.now(); waitsMs.push(now-p.at); servedBy[p.dept]++; srv[5]++;
+    nowServing={token:p.token,name:p.name,age:p.age,dept:p.dept,calledAt:now};
+    say('ok','Called '+tk(p.token)+' '+p.name+' to '+p.dept+'. '+Q.count+' still waiting.');
+    renderAll();
+  }
+  function skip(){
+    if(isEmpty()){ say('err','Nobody is waiting.'); return; }
+    var p=skipFront();
+    if(!p){ say('info','Only one patient is waiting, so there is nobody to swap with.'); return; }
+    say('ok',p.name+' ('+tk(p.token)+') was not present and moved to the back. Their waiting time keeps counting.');
+    renderAll();
+  }
+  function cancel(token){
+    var p=removeToken(token);
+    if(p){ cancelled++; say('ok','Token '+tk(p.token)+' ('+p.name+') cancelled.'); }
+    renderAll();
+  }
+
+  // ---- derived ----
+  function waitLevel(ms){ var m=ms/MIN; if(m>=30) return {cls:'crit',label:'Over 30 min'}; if(m>=20) return {cls:'warn',label:'Over 20 min'}; return {cls:'ok',label:'On track'}; }
+  function longest(){ var best=null,now=Date.now(); for(var i=0;i<Q.count;i++){ var p=at(i), w=now-p.at; if(!best||w>best.w) best={p:p,w:w}; } return best; }
+  function avgWait(){ if(!waitsMs.length) return null; var t=0; waitsMs.forEach(function(w){t+=w;}); return t/waitsMs.length; }
+
+  // ---- render ----
+  function renderServing(){
+    var n=nowServing;
+    $('nsTok').textContent=n?tk(n.token):'-';
+    $('nsWho').textContent=n? n.name+' · '+n.dept : 'Nobody has been called yet';
+    $('nsSub').textContent=n? 'Age '+n.age+' · called ' : '';
+    if(n){ var s=el('span',{'class':'mono','data-called':n.calledAt}); $('nsSub').appendChild(s); $('nsSub').appendChild(document.createTextNode(' ago')); }
+  }
+  function renderKpis(){
+    var k=$('kpis'); k.textContent='';
+    function add(val,label,sub,idv){ var d=el('div',{'class':'kpi'}); var b=el('b',idv?{id:idv}:null,val); d.appendChild(b); d.appendChild(el('span',null,label)); if(sub!==undefined){ d.appendChild(el('small',sub[1]?{id:sub[1]}:null,sub[0])); } k.appendChild(d); return d; }
+    var d=add(Q.count+'/'+CAP,'Waiting now'); var o=el('div',{'class':'occ'+(isFull()?' full':''),'aria-hidden':'true'}); for(var i=0;i<CAP;i++) o.appendChild(el('i',{'class':i<Q.count?'on':''})); d.appendChild(o);
+    add('-','Average wait, served',['','kAvgSub'],'kAvg');
+    add('-','Longest wait now',['','kLongSub'],'kLong');
+    add(String(sumVals(servedBy)),'Patients served');
+    add(String(turned),'Turned away',[cancelled+' cancelled']);
+    add(String(tokenNo-1),'Tokens issued');
+    tickKpis();
+  }
+  function tickKpis(){
+    var a=avgWait(); if($('kAvg')){ $('kAvg').textContent=a===null?'-':Math.round(a/MIN)+' min'; $('kAvgSub').textContent=waitsMs.length+' patients'; }
+    var l=longest(); if($('kLong')){ $('kLong').textContent=l?mmss(l.w):'-'; $('kLongSub').textContent=l? tk(l.p.token)+' '+l.p.name : 'Queue is empty'; }
+  }
+  function renderAlerts(){
+    var box=$('alerts'); box.textContent=''; var list=[];
+    if(isFull()) list.push(['crit','Full','The waiting room is full. New patients are being turned away.']);
+    else if(Q.count===CAP-1) list.push(['warn','Almost full','Only one chair is free ('+Q.count+'/'+CAP+').']);
+    var l=longest();
+    if(l){ var m=Math.floor(l.w/MIN); if(m>=30) list.push(['crit','Long wait',tk(l.p.token)+' '+l.p.name+' ('+l.p.dept+') has waited '+m+' minutes.']); else if(m>=20) list.push(['warn','Long wait',tk(l.p.token)+' '+l.p.name+' ('+l.p.dept+') has waited '+m+' minutes.']); }
+    if(!list.length) list.push(['none','All clear','No alerts. Queue is within limits.']);
+    list.forEach(function(a){ var d=el('div',{'class':'al '+a[0]}); d.appendChild(el('span',{'class':'lv'},a[1])); d.appendChild(el('span',{'class':'tx'},a[2])); box.appendChild(d); });
+  }
+  function renderChips(){
+    var c=$('chips'); c.textContent='';
+    ['All'].concat(DEPTS).forEach(function(d){
+      var b=el('button',{type:'button','class':'chip','aria-pressed':String(filter===d)},d);
+      b.addEventListener('click',function(){ filter=d; renderQueue(); renderChips(); });
+      c.appendChild(b);
+    });
+  }
+  function renderQueue(){
+    var b=$('qRows'); b.textContent=''; var shown=0, now=Date.now();
+    for(var i=0;i<Q.count;i++){
+      var p=at(i); if(filter!=='All' && p.dept!==filter) continue; shown++;
+      var tr=el('tr',i===0?{'class':'first'}:null);
+      tr.appendChild(el('td',{'class':'mono'},String(i+1)));
+      tr.appendChild(el('td',{'class':'mono'},tk(p.token)));
+      var pt=el('td'); pt.appendChild(document.createTextNode(p.name)); pt.appendChild(el('span',{'class':'muted'},' · '+p.age+' · '+p.dept)); tr.appendChild(pt);
+      var w=el('td',{'class':'mono','data-at':p.at}); w.appendChild(el('span',{'class':'wt'},mmss(now-p.at))); var lv=waitLevel(now-p.at); w.appendChild(el('span',{'class':'pill '+lv.cls},lv.label)); tr.appendChild(w);
+      tr.appendChild(el('td',{'class':'mono muted'},'~'+clock(now+(i+1)*consult*MIN)));
+      var a=el('td'); var bt=el('button',{type:'button','class':'small','aria-label':'Cancel token '+tk(p.token)},'Cancel'); bt.addEventListener('click',(function(t){return function(){cancel(t);};})(p.token)); a.appendChild(bt); tr.appendChild(a);
+      b.appendChild(tr);
+    }
+    if(!shown){ var tr2=el('tr'); tr2.appendChild(el('td',{'class':'empty',colspan:'6'}, Q.count? 'Nobody waiting for '+filter+'.' : 'Nobody is waiting. Issue a token to start the queue.')); b.appendChild(tr2); }
+    var ch=$('chairs'); ch.textContent='';
+    for(var s=0;s<CAP;s++){
+      var off=(s-Q.front+CAP)%CAP, occ=off<Q.count, d=Q.data[s];
+      var c=el('div',{'class':'ch'+(occ?' occ':'')+(s===Q.front&&Q.count>0?' isf':''),title:'Chair '+s});
+      c.appendChild(el('div',{'class':'n'},'chair '+s)); c.appendChild(el('div',{'class':'t'},occ&&d?tk(d.token):'free'));
+      var m=''; if(s===Q.front&&Q.count>0) m+='FRONT'; if(s===Q.rear) m+=(m?' ':'')+'REAR'; c.appendChild(el('div',{'class':'mk'},m));
+      ch.appendChild(c);
+    }
+  }
+  function renderDept(){
+    var box=$('dept-load'); box.textContent='';
+    var waiting={}; DEPTS.forEach(function(d){waiting[d]=0;}); for(var i=0;i<Q.count;i++) waiting[at(i).dept]++;
+    var max=1; DEPTS.forEach(function(d){ max=Math.max(max,waiting[d]+servedBy[d]); });
+    DEPTS.forEach(function(d){
+      var r=el('div',{'class':'dr'});
+      var top=el('div',{'class':'top'}); top.appendChild(el('span',null,d)); top.appendChild(el('span',null,waiting[d]+' waiting · '+servedBy[d]+' served')); r.appendChild(top);
+      var bar=el('div',{'class':'dbar'}); bar.appendChild(el('i',{'class':'w',style:'width:'+(100*waiting[d]/max)+'%'})); bar.appendChild(el('i',{'class':'s',style:'width:'+(100*servedBy[d]/max)+'%'})); r.appendChild(bar);
+      box.appendChild(r);
+    });
+  }
+  function hourLabel(h){ h=((h%24)+24)%24; var ap=h>=12?'PM':'AM'; var x=h%12; if(x===0) x=12; return x+' '+ap; }
+  function renderChart(){
+    var s=$('chart'); s.textContent='';
+    var W=640,H=230,ml=34,mr=10,mt=16,mb=30,pw=W-ml-mr,ph=H-mt-mb;
+    var mx=Math.max.apply(null,arr.concat(srv).concat([1])); var step=Math.ceil(mx/4); var top=step*4;
+    function Y(v){ return mt+ph-ph*v/top; }
+    for(var t=0;t<=4;t++){ var v=t*step; s.appendChild(sv('line',{'class':'gl',x1:ml,x2:W-mr,y1:Y(v),y2:Y(v)})); s.appendChild(sv('text',{'class':'y',x:ml-6,y:Y(v)+4},String(v))); }
+    var gw=pw/6, bw=gw*0.3;
+    s.appendChild(sv('rect',{'class':'cur',x:ml+5*gw,y:mt,width:gw,height:ph,opacity:'.6'}));
+    for(var i=0;i<6;i++){
+      var cx=ml+i*gw+gw/2;
+      [[arr[i],'b1',-bw-2],[srv[i],'b2',2]].forEach(function(b){
+        var h=ph*b[0]/top, x=cx+b[2];
+        s.appendChild(sv('rect',{'class':b[1],x:x,y:mt+ph-h,width:bw,height:Math.max(h,0),rx:2}));
+        s.appendChild(sv('text',{'class':'v',x:x+bw/2,y:mt+ph-h-4},String(b[0])));
+      });
+      s.appendChild(sv('text',{'class':'x',x:cx,y:H-10},hourLabel(curHour-5+i)+(i===5?' (now)':'')));
+    }
+  }
+  function renderAll(){ ensureHour(); renderServing(); renderKpis(); renderAlerts(); renderChips(); renderQueue(); renderDept(); renderChart(); tick(); renderSample(); }
+  function renderSample(){
+    $('sampleTxt').textContent= exampleMode? 'Showing an example morning, not real patients.' : 'Live desk. Figures start at zero for a fresh day.';
+  }
+
+  // ---- once-a-second updates (no rebuild, so buttons keep focus) ----
+  function tick(){
+    var now=Date.now();
+    $('clock').textContent=new Date(now).toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})+' · '+clock(now);
+    document.querySelectorAll('[data-at]').forEach(function(td){
+      var ms=now-(+td.getAttribute('data-at')); td.querySelector('.wt').textContent=mmss(ms);
+      var lv=waitLevel(ms), p=td.querySelector('.pill'); p.className='pill '+lv.cls; p.textContent=lv.label;
+    });
+    document.querySelectorAll('[data-called]').forEach(function(sp){ sp.textContent=mmss(now-(+sp.getAttribute('data-called'))); });
+    tickKpis(); renderAlerts();
+    if(new Date().getHours()!==curHour){ ensureHour(); renderChart(); }
+  }
+
+  // ---- wiring ----
+  DEPTS.forEach(function(d){ $('dept').appendChild(el('option',null,d)); });
+  $('regForm').addEventListener('submit',function(e){ e.preventDefault(); register($('name').value,$('age').value,$('dept').value); });
+  $('btnCall').addEventListener('click',callNext);
+  $('btnSkip').addEventListener('click',skip);
+  $('btnFresh').addEventListener('click',freshDay);
+  $('btnExample').addEventListener('click',loadExample);
+  $('consult').addEventListener('change',function(){ consult=+$('consult').value; renderQueue(); });
+  loadExample();
+  setInterval(tick,1000);
+})();
+</script>
+
+</html>
